@@ -1,25 +1,50 @@
-name: Auto-merge Programado por Comentario
-
-# /schedule 2026-08-05T18:00
+name: Gestor de Pull Requests (Schedule & Cancel)
 
 on:
-  # Se activa cuando alguien comenta en el PR
   issue_comment:
     types: [created]
-  # Sigue ejecutándose periódicamente para verificar si ya llegó la hora fijada
   schedule:
+    # El cron se sigue necesitando para revisar hora a hora los PRs programados
     - cron: '0 * * * *'
 
 jobs:
-  merge_schedule:
-    # Solo se ejecuta si es un cron O si el comentario incluye el comando '/schedule' en un PR
+  # ---------------------------------------------------------
+  # TAREA 1: PROGRAMAR MERGE (Se activa con /schedule o cron)
+  # ---------------------------------------------------------
+  schedule_merge:
+    name: Programar Fusión
+    # Se ejecuta si es el cron de cada hora, o si alguien escribió "/schedule"
     if: ${{ github.event_name == 'schedule' || (github.event.issue.pull_request && contains(github.event.comment.body, '/schedule')) }}
     runs-on: ubuntu-latest
     steps:
-      - uses: gr2m/merge-schedule-action@v2
+      - name: Procesar comando /schedule
+        uses: gr2m/merge-schedule-action@v2
         with:
           merge_method: squash
           time_zone: 'America/Guayaquil'
           require_statuses_success: 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # ---------------------------------------------------------
+  # TAREA 2: CANCELAR MERGE (Se activa con /cancel)
+  # ---------------------------------------------------------
+  cancel_merge:
+    name: Cancelar Fusión
+    # Se ejecuta SOLO cuando alguien comenta exactamente "/cancel" en un PR
+    if: ${{ github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, '/cancel') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Desactivar Auto-merge en GitHub
+        run: |
+          gh pr merge --disable-auto ${{ github.event.issue.number }} -R ${{ github.repository }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          
+      - name: Dejar comentario de confirmación
+        run: |
+          gh pr comment ${{ github.event.issue.number }} \
+            --body "🚫 **Auto-merge cancelado.** @${{ github.actor }} ha detenido el proceso de fusión." \
+            -R ${{ github.repository }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
