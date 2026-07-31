@@ -1,5 +1,5 @@
 name: Auto-merge Programado
-
+# /schedule 2026-08-05T18:00
 on:
   pull_request:
     types: [opened, edited, synchronize]
