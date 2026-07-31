@@ -1,20 +1,25 @@
-name: Auto-merge Programado
+name: Auto-merge Programado por Comentario
+
 # /schedule 2026-08-05T18:00
+
 on:
-  pull_request:
-    types: [opened, edited, synchronize]
+  # Se activa cuando alguien comenta en el PR
+  issue_comment:
+    types: [created]
+  # Sigue ejecutándose periódicamente para verificar si ya llegó la hora fijada
   schedule:
-    # Se ejecuta al minuto 0 de cada hora (ej. 13:00, 14:00, 15:00)
     - cron: '0 * * * *'
 
 jobs:
   merge_schedule:
+    # Solo se ejecuta si es un cron O si el comentario incluye el comando '/schedule' en un PR
+    if: ${{ github.event_name == 'schedule' || (github.event.issue.pull_request && contains(github.event.comment.body, '/schedule')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: gr2m/merge-schedule-action@v2
         with:
-          merge_method: squash              # Opciones: squash, merge, o rebase
-          time_zone: 'America/Guayaquil'   # Tu zona horaria
-          require_statuses_success: 'true'   # Exige que las pruebas de CI hayan pasado
+          merge_method: squash
+          time_zone: 'America/Guayaquil'
+          require_statuses_success: 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
